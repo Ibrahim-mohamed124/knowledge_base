@@ -1,0 +1,24 @@
+<!--
+title: concepts
+description: 
+published: true
+date: 2026-12-04T15:51:22.940Z
+tags: 
+editor: ckeditor
+dateCreated: 2026-12-04T15:51:22.940Z
+-->
+
+<ol>
+  <li>Live, local, and last applied configurations:</li>
+</ol>
+<p>Apply manages only the fields you've declared in your manifests. Anything else, whether defaulted by the server or changed by hand, is left as is. If you want your file to be the source of truth for a value, declare it explicitly.</p>
+<ul>
+  <li>The live configuration is saved in the spec, metadata, status sections while the last applied configuration is saved in the last-applied annotation.</li>
+  <li>The last applied annotation is used to compare the parameters exist in the local file with the same parameters in the live configuration. <mark class="marker-yellow">If any parameter is changed by edit or patch commands, and it does not exist in the last applied annotation or local yaml file, it will not be changed or affected by the change.&nbsp;</mark></li>
+  <li>When <code>apply</code> computes the patch, it works like this:<ul>
+      <li><strong>Field in last-applied but not in the local file</strong> → delete it from live.</li>
+      <li><strong>Field in the local file</strong> → set it in live.</li>
+      <li><strong>Field in neither the local file nor last-applied</strong> → <strong>ignore it.</strong> Apply has no record that it ever managed this field, so it assumes someone or something else (you via <code>oc edit</code>, a controller, a webhook, an HPA) owns it.</li>
+    </ul>
+  </li>
+</ul>
