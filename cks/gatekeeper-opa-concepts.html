@@ -1,8 +1,8 @@
 <!--
-title: GateKeepr
+title: GateKeeper
 description: 
 published: true
-date: 2026-12-09T09:30:11.431Z
+date: 2026-12-09T09:32:59.908Z
 tags: 
 editor: ckeditor
 dateCreated: 2026-12-09T09:30:11.431Z
@@ -73,6 +73,7 @@ spec:
 student-node ~ ➜&nbsp; k get constrainttemplate
 NAME&nbsp;               AGE
 k8srequiredlabels   86s</code></pre>
+<p>&nbsp;</p>
 <ul>
   <li><strong>CRD Kind &amp; Validation Schema:</strong> Defines a custom constraint kind K8sRequiredLabels and <mark class="marker-yellow">validates that spec.parameters is an object containing a labels array of strings.</mark></li>
   <li><strong>Rego Policy Logic:</strong> Collects label keys present on input.review.object.metadata.labels, compares them against labels requested in input.parameters.labels, computes missing labels, and emits a violation message listing any missing labels when the count is greater than zero.</li>
@@ -97,7 +98,7 @@ spec:
 <h3><strong>The match Field</strong></h3>
 <p>The match field defines which Kubernetes resources a constraint applies to. If multiple top-level matchers are specified, a resource must satisfy each top-level matcher to be in scope (top-level matchers are ANDed together). An empty matcher or an undefined match field is inclusive and matches everything.</p>
 <figure class="table" style="float:left;">
-  <table style=";">
+  <table>
     <thead>
       <tr>
         <th style="background-color:hsl(0, 0%, 0%);border-bottom:0.75pt solid #000000;border-left:0.75pt solid #000000;border-right:0.75pt solid #000000;border-top:0.75pt solid #000000;padding:6pt;vertical-align:top;">Matcher</th>
@@ -144,24 +145,117 @@ spec:
 <p>The following examples show how different match configurations scope K8sRequiredLabels constraints across Kubernetes objects and namespaces.</p>
 <h5><strong>Example 1: Targeting Multiple Kinds (kinds)</strong></h5>
 <p>A resource is in scope if it matches any entry in kinds (OR semantics across list items).</p>
-<p>apiVersion: constraints.gatekeeper.sh/v1beta1<br>kind: K8sRequiredLabels<br>metadata:<br>&nbsp; name: workloads-must-have-owner<br>spec:<br>&nbsp; match:<br>&nbsp; &nbsp; kinds:<br>&nbsp; &nbsp; &nbsp; - apiGroups: ["apps"]<br>&nbsp; &nbsp; &nbsp; &nbsp; kinds: ["Deployment", "StatefulSet"]<br>&nbsp; &nbsp; &nbsp; - apiGroups: ["batch"]<br>&nbsp; &nbsp; &nbsp; &nbsp; kinds: ["Job", "CronJob"]<br>&nbsp; parameters:<br>&nbsp; &nbsp; labels: ["owner"]</p>
+<pre><code class="language-plaintext">apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sRequiredLabels
+metadata:
+  name: workloads-must-have-owner
+spec:
+  match:
+    kinds:
+      - apiGroups: ["apps"]
+        kinds: ["Deployment", "StatefulSet"]
+      - apiGroups: ["batch"]
+        kinds: ["Job", "CronJob"]
+  parameters:
+    labels: ["owner"]</code></pre>
 <h5><strong>Example 2: Scoping to Namespaced Resources Only (scope + namespaces + excludedNamespaces)</strong></h5>
 <p>Setting scope: Namespaced prevents namespace filters from matching cluster-scoped objects. Prefix globs such as team-*, kube-*, and gatekeeper-* can be used in namespaces and excludedNamespaces.</p>
-<p>apiVersion: constraints.gatekeeper.sh/v1beta1<br>kind: K8sRequiredLabels<br>metadata:<br>&nbsp; name: app-ns-must-have-cost-center<br>spec:<br>&nbsp; match:<br>&nbsp; &nbsp; scope: Namespaced<br>&nbsp; &nbsp; namespaces: ["team-*", "payments"]<br>&nbsp; &nbsp; excludedNamespaces: ["kube-*", "gatekeeper-system"]<br>&nbsp; &nbsp; kinds:<br>&nbsp; &nbsp; &nbsp; - apiGroups: [""]<br>&nbsp; &nbsp; &nbsp; &nbsp; kinds: ["Service", "ConfigMap"]<br>&nbsp; parameters:<br>&nbsp; &nbsp; labels: ["cost-center"]</p>
+<pre><code class="language-plaintext">apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sRequiredLabels
+metadata:
+  name: app-ns-must-have-cost-center
+spec:
+  match:
+    scope: Namespaced
+    namespaces: ["team-*", "payments"]
+    excludedNamespaces: ["kube-*", "gatekeeper-system"]
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Service", "ConfigMap"]
+  parameters:
+    labels: ["cost-center"]</code></pre>
 <h5><strong>Example 3: Selecting or Excluding by Object Labels (labelSelector)</strong></h5>
 <p>matchLabels and matchExpressions can be combined under labelSelector; all expressions are ANDed together.</p>
-<p>apiVersion: constraints.gatekeeper.sh/v1beta1<br>kind: K8sRequiredLabels<br>metadata:<br>&nbsp; name: prod-deployments-need-tier<br>spec:<br>&nbsp; match:<br>&nbsp; &nbsp; kinds:<br>&nbsp; &nbsp; &nbsp; - apiGroups: ["apps"]<br>&nbsp; &nbsp; &nbsp; &nbsp; kinds: ["Deployment"]<br>&nbsp; &nbsp; labelSelector:<br>&nbsp; &nbsp; &nbsp; matchLabels:<br>&nbsp; &nbsp; &nbsp; &nbsp; env: "prod"<br>&nbsp; &nbsp; &nbsp; matchExpressions:<br>&nbsp; &nbsp; &nbsp; &nbsp; - key: "tier"<br>&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; operator: "Exists"<br>&nbsp; &nbsp; &nbsp; &nbsp; - key: "exempt"<br>&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; operator: "NotIn"<br>&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; values: ["true"]<br>&nbsp; parameters:<br>&nbsp; &nbsp; labels: ["tier"]</p>
+<pre><code class="language-plaintext">apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sRequiredLabels
+metadata:
+  name: prod-deployments-need-tier
+spec:
+  match:
+    kinds:
+      - apiGroups: ["apps"]
+        kinds: ["Deployment"]
+    labelSelector:
+      matchLabels:
+        env: "prod"
+      matchExpressions:
+        - key: "tier"
+          operator: "Exists"
+        - key: "exempt"
+          operator: "NotIn"
+          values: ["true"]
+  parameters:
+    labels: ["tier"]</code></pre>
 <h5><strong>Example 4: Matching by Containing or Target Namespace Labels (namespaceSelector)</strong></h5>
 <p>namespaceSelector evaluates labels on the object's containing namespace, or on the Namespace object itself when matching Namespace resources.</p>
-<p>apiVersion: constraints.gatekeeper.sh/v1beta1<br>kind: K8sRequiredLabels<br>metadata:<br>&nbsp; name: pci-namespaces-require-compliance<br>spec:<br>&nbsp; match:<br>&nbsp; &nbsp; kinds:<br>&nbsp; &nbsp; &nbsp; - apiGroups: [""]<br>&nbsp; &nbsp; &nbsp; &nbsp; kinds: ["Namespace"]<br>&nbsp; &nbsp; namespaceSelector:<br>&nbsp; &nbsp; &nbsp; matchLabels:<br>&nbsp; &nbsp; &nbsp; &nbsp; compliance: "pci"<br>&nbsp; parameters:<br>&nbsp; &nbsp; labels: ["gatekeeper", "data-classification"]</p>
+<pre><code class="language-plaintext">apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sRequiredLabels
+metadata:
+  name: pci-namespaces-require-compliance
+spec:
+  match:
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Namespace"]
+    namespaceSelector:
+      matchLabels:
+        compliance: "pci"
+  parameters:
+    labels: ["gatekeeper", "data-classification"]</code></pre>
 <h5><strong>Example 5: Matching by Resource Name Prefix (name)</strong></h5>
 <p>name supports prefix globs such as canary-* and combines with other top-level matchers using AND logic.</p>
-<p>apiVersion: constraints.gatekeeper.sh/v1beta1<br>kind: K8sRequiredLabels<br>metadata:<br>&nbsp; name: canary-pods-need-release<br>spec:<br>&nbsp; match:<br>&nbsp; &nbsp; scope: Namespaced<br>&nbsp; &nbsp; kinds:<br>&nbsp; &nbsp; &nbsp; - apiGroups: [""]<br>&nbsp; &nbsp; &nbsp; &nbsp; kinds: ["Pod"]<br>&nbsp; &nbsp; name: "canary-*"<br>&nbsp; parameters:<br>&nbsp; &nbsp; labels: ["release"]</p>
+<pre><code class="language-plaintext">apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sRequiredLabels
+metadata:
+  name: canary-pods-need-release
+spec:
+  match:
+    scope: Namespaced
+    kinds:
+      - apiGroups: [""]
+        kinds: ["Pod"]
+    name: "canary-*"
+  parameters:
+    labels: ["release"]</code></pre>
 <h3><strong>The parameters Field</strong></h3>
 <p>The parameters field expresses the intent of a constraint and is exposed as input.parameters inside the ConstraintTemplate's Rego code. Gatekeeper populates input.parameters from the values passed in the constraint.</p>
-<p>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;rego: |<br>&nbsp; &nbsp; &nbsp; &nbsp; package k8srequiredlabels<br><br>&nbsp; &nbsp; &nbsp; &nbsp; violation[{"msg": msg, "details": {"missing_labels": missing}}] {<br>&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; provided := {label | input.review.object.metadata.labels[label]}<br>&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; required := {label | label := input.parameters.labels[_]}<br>&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; missing := required - provided<br>&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; count(missing) &gt; 0<br>&nbsp; &nbsp; &nbsp; &nbsp; &nbsp; msg := sprintf("you must provide labels: %v", [missing])<br>&nbsp; &nbsp; &nbsp; &nbsp; }</p>
+<pre><code class="language-plaintext"> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;rego: |
+        package k8srequiredlabels
+
+        violation[{"msg": msg, "details": {"missing_labels": missing}}] {
+          provided := {label | input.review.object.metadata.labels[label]}
+          required := {label | label := input.parameters.labels[_]}
+          missing := required - provided
+          count(missing) &gt; 0
+          msg := sprintf("you must provide labels: %v", [missing])
+        }</code></pre>
 <p>The schema for constraint parameters is defined in the ConstraintTemplate. The Kubernetes API server rejects a constraint if spec.parameters does not match the expected data types.</p>
 <h4><strong>Validation Error Example (Invalid parameters Type)</strong></h4>
-<p># Apply the Constraint with incorrect parameters schema<br>$ cat &lt;&lt; EOF | kubectl apply -f -<br>apiVersion: constraints.gatekeeper.sh/v1beta1<br>kind: K8sRequiredLabels<br>metadata:<br>&nbsp; name: ns-must-have-gk<br>spec:<br>&nbsp; match:<br>&nbsp; &nbsp; kinds:<br>- apiGroups: [""]<br>&nbsp; &nbsp; &nbsp; &nbsp; kinds: ["Namespace"]<br>&nbsp; parameters:<br>&nbsp; &nbsp; # Note that "labels" is now an array item, rather than an object<br>- labels: ["gatekeeper"]<br>EOF<br>The K8sRequiredLabels "ns-must-have-gk" is invalid: spec.parameters: Invalid value: "array": spec.parameters in body must be of type object: "array"</p>
+<pre><code class="language-plaintext"># Apply the Constraint with incorrect parameters schema
+$ cat &lt;&lt; EOF | kubectl apply -f -
+apiVersion: constraints.gatekeeper.sh/v1beta1
+kind: K8sRequiredLabels
+metadata:
+  name: ns-must-have-gk
+spec:
+  match:
+    kinds:
+- apiGroups: [""]
+        kinds: ["Namespace"]
+  parameters:
+    # Note that "labels" is now an array item, rather than an object
+- labels: ["gatekeeper"]
+EOF
+The K8sRequiredLabels "ns-must-have-gk" is invalid: spec.parameters: Invalid value: "array": spec.parameters in body must be of type object: "array"</code></pre>
 <h3><strong>The enforcementAction Field</strong></h3>
 <p>The enforcementAction field specifies how Gatekeeper handles constraint violations. By default, it is set to deny so admission requests with violations are rejected. Supported values also include dryrun and warn.</p>
